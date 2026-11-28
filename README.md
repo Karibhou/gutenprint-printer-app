@@ -368,6 +368,10 @@ pushes to `main` that touch BuildStream inputs, nightly, and on demand. It build
 Every CI `bst` call runs with `BST_FLAGS=--config /src/ci/buildstream.conf`,
 which the `just bst` recipe passes through. That config fetches sources only
 from the Bluefin source cache.
+It also lists GitHub's GNOME mirror for the `gnome-build-meta` junction, which
+BuildStream tries before gitlab.gnome.org. `just sbom` mounts the same file as
+the container's default BuildStream config, because `buildstream-sbom` takes
+no `--config` option.
 
 Only the organization Renovate runner updates the Gutenprint OCI source:
 `renovate.json` proposes an atomic tag, dereferenced Git commit and matching

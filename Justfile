@@ -125,6 +125,9 @@ verify-service-advertisements:
     just build
     tests/service-advertisements.sh
 
+# buildstream-sbom runs bst with no --config option, so the CI config is
+# mounted as the container's default BuildStream user config. That is how
+# the SBOM step gets the GitHub mirror for the gnome-build-meta junction.
 sbom:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -136,6 +139,7 @@ sbom:
         --network=host \
         -v "{{ justfile_directory() }}:/src:rw" \
         -v "${HOME}/.cache/buildstream:/root/.cache/buildstream:rw" \
+        -v "{{ justfile_directory() }}/ci/buildstream.conf:/root/.config/buildstream.conf:ro" \
         -w /src \
         -e GIT_SHA="$git_sha" \
         "{{ bst2_image }}" \
