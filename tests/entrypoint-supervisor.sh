@@ -189,10 +189,10 @@ if [[ "$(cat "$case_dir/args")" == "$expected" ]]; then
 else
   fail "defaults: gutenprint-printer-app got: $(paste -sd' ' "$case_dir/args")"
 fi
-if grep -q '^NOTICE: web administration is reachable' "$case_dir/stderr"; then
-  pass 'open web administration prints the NOTICE'
+if grep -q '^NOTICE: web administration pages answer only clients on this host' "$case_dir/stderr"; then
+  pass 'the web administration NOTICE names the loopback-only boundary'
 else
-  fail "open web administration did not print the NOTICE: $(cat "$case_dir/stderr")"
+  fail "the web administration NOTICE was not printed: $(cat "$case_dir/stderr")"
 fi
 
 new_case

@@ -128,8 +128,9 @@ gutenprint_system_setup(void *data)	// I - Global data
 
   // PAPPL registers /logs and /logfile.txt in papplSystemRun() whenever
   // web-log is set, independent of the web interface, so no-web-interface
-  // alone still serves the log to every client. The first registration of a
-  // path wins, so claim both paths here with 404 handlers.
+  // alone still serves the log pages to the clients PAPPL lets through. The
+  // first registration of a path wins, so claim both paths here with 404
+  // handlers.
   if (!(papplSystemGetOptions(system) & PAPPL_SOPTIONS_WEB_INTERFACE))
   {
     papplSystemAddResourceCallback(system, "/logs", "text/html",

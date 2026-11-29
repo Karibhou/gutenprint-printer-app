@@ -16,17 +16,19 @@ if [[ -n "${PORT:-}" && ! "$PORT" =~ ^[0-9]+$ ]]; then
 fi
 
 # Web administration knobs (ChairLift ADR-0016). PAPPL serves IPP and the web
-# interface on one listener, so on host networking the only boundary around the
-# admin pages is authorization. Every value is validated here and the container
-# exits non-zero rather than start with a setting the server would silently
-# ignore or weaken: pappl-retrofit drops unknown server-options without a
-# diagnostic, and PAPPL skips the group check for an admin-group it cannot
-# resolve. Exit 64 marks a malformed value; exit 78 marks a value this image
-# cannot honour.
+# interface on one listener, and it answers the admin and log pages only to
+# clients on the loopback address, so on host networking the boundary around
+# those pages is that address check plus authorization. Every value is
+# validated here and the container exits non-zero rather than start with a
+# setting the server would silently ignore or weaken: pappl-retrofit drops
+# unknown server-options without a diagnostic, and PAPPL skips the group check
+# for an admin-group it cannot resolve. Exit 64 marks a malformed value; exit
+# 78 marks a value this image cannot honour.
 
 # PAPPL server options this appliance forwards. Everything else pappl-retrofit
-# understands either weakens the appliance (no-tls, none) or is already the
-# default (web-log, web-network, web-security), so it is not accepted.
+# understands either weakens the appliance (no-tls, none), opens the admin
+# pages to the network (web-remote) or is already the default (web-log,
+# web-network, web-security), so it is not accepted.
 allowed_server_options=(no-web-interface)
 server_options=()
 if [[ -n "${PRINTER_APP_SERVER_OPTIONS:-}" ]]; then
@@ -174,7 +176,7 @@ for option in "${server_options[@]}"; do
   [[ "$option" == no-web-interface ]] && web_interface_disabled=1
 done
 if [[ -z "${PRINTER_APP_AUTH_SERVICE:-}" ]] && ((!web_interface_disabled)); then
-  printf 'NOTICE: web administration is reachable by every client that can reach the IPP port; set PRINTER_APP_SERVER_OPTIONS=no-web-interface to disable it\n' >&2
+  printf 'NOTICE: web administration pages answer only clients on this host; other machines get 403 Forbidden; set PRINTER_APP_SERVER_OPTIONS=no-web-interface to turn the web interface off entirely\n' >&2
 fi
 
 gutenprint-printer-app "${args[@]}" server &

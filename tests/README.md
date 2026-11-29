@@ -78,10 +78,24 @@ listings; parse the listing there instead of inline in a new test.
 PAPPL-argument and launch blocks out of the entrypoint by marker, replaces
 `dbus-daemon`, `avahi-daemon` and `gutenprint-printer-app` with stand-ins, and
 checks the forwarded PAPPL options (including the default `server-port=18050`),
-the open-web-administration NOTICE, that any child exiting stops the others
-newest first and propagates its status (a clean server exit still fails with 1),
-and that SIGTERM and SIGINT stop every child once and exit 143.
+the NOTICE that names the loopback-only web administration, that any child
+exiting stops the others newest first and propagates its status (a clean
+server exit still fails with 1), and that SIGTERM and SIGINT stop every child
+once and exit 143.
 `tests/appliance.sh` covers only `podman stop` exiting 143 and a killed
 `avahi-daemon` failing the container; the stop order, a clean server exit
 failing with 1, SIGINT, the default port and the PAPPL option joining are
 covered nowhere else.
+
+`tests/appliance.sh` also proves that the administrative and log pages are
+served to the host itself and to nothing else. It asks the running appliance
+for `/logs` over the loopback address, which must answer `200`, and then asks
+for `/logs`, `/logfile.txt`, `/config` and `/addprinter` from a non-loopback
+address of the same host, which must answer `403`. Those requests are sent to
+that network address, the way a client on the network reaches the appliance;
+PAPPL answers `400` instead when a request claims `127.0.0.1` in `Host:` but
+arrives from another address, so a request with that shape is checked
+separately and must never be served. The non-loopback address is the one the
+host would use for outbound traffic; a host without one prints a `SKIP` line
+and the check is skipped. A PAPPL bump or a server option that opened the admin
+pages to the network would fail the check.

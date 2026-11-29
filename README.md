@@ -488,12 +488,21 @@ Read the volume from the host with `podman unshare`.
 ### Web interface and access control
 
 PAPPL serves IPP and the web interface on the same port, and the appliance runs
-on host networking, so by default the web administration pages are reachable by
-every client that can reach the printer, without a credential. The entrypoint
-prints a `NOTICE` about this at startup. Close that surface with one of these
-environment variables; every value is validated, and a value the appliance
-cannot honour stops the container instead of starting it unauthenticated
-(exit `64` for a malformed value, `78` for a value this image cannot enforce):
+on host networking. Printing over IPP and the DNS-SD advertisement are open to
+the network: any client that can reach the printer can print on it and sees it
+advertised. The administrative pages are not. PAPPL answers a request for an
+administrative or log page only when it arrives from the machine the appliance
+runs on, over the loopback address; the same request from any other machine
+answers `403 Forbidden`, with or without a credential. A request that arrives
+from the network but names the loopback address in its `Host:` header is
+refused even earlier, with `400 Bad Request`. The status page at `/`
+stays readable from the network, without the administrative controls. The
+entrypoint prints a `NOTICE` about this at startup.
+
+Turning the web interface off entirely is one environment variable away; every
+value is validated, and a value the appliance cannot honour stops the container
+instead of starting it with a setting the server would ignore (exit `64` for a
+malformed value, `78` for a value this image cannot enforce):
 
 | Variable | Forwarded as | Accepted values |
 | --- | --- | --- |
@@ -501,12 +510,12 @@ cannot honour stops the container instead of starting it unauthenticated
 | `PRINTER_APP_AUTH_SERVICE` | `-o auth-service=…` | A PAM service name; refused (exit `78`) while the base builds PAPPL without PAM. |
 | `PRINTER_APP_ADMIN_GROUP` | `-o admin-group=…` | A group from the image's `/etc/group`; requires `PRINTER_APP_AUTH_SERVICE`. |
 
-`PRINTER_APP_SERVER_OPTIONS=no-web-interface` is the supported way to run the
-appliance on a LAN-facing surface today: every web page, including the
-per-printer configuration, pappl-retrofit's "Device Settings" pages and the
-`/logs` and `/logfile.txt` log views, answers `404`, while IPP printing, IPP administration from the container itself, and
-DNS-SD advertisement keep working. Manage printers with the command-line client
-from inside the container (`podman exec gutenprint-printer-app gutenprint-printer-app -u ipp://127.0.0.1:18050/ipp/system … add`):
+`PRINTER_APP_SERVER_OPTIONS=no-web-interface` turns the web interface off
+entirely: every web page, including the per-printer configuration,
+pappl-retrofit's "Device Settings" pages and the `/logs` and `/logfile.txt` log
+views, answers `404`, while IPP printing, IPP administration from the container
+itself, and DNS-SD advertisement keep working. Manage printers with the
+command-line client from inside the container (`podman exec gutenprint-printer-app gutenprint-printer-app -u ipp://127.0.0.1:18050/ipp/system … add`):
 
 ```sh
 mkdir -p .state/gutenprint
@@ -524,16 +533,18 @@ shared printing base builds PAPPL with `--disable-libpam`, so
 `PRINTER_APP_AUTH_SERVICE` is refused outright with exit `78` and a diagnostic
 naming `no-web-interface` as the alternative. Forwarding the option regardless
 would not authenticate anyone: PAPPL would answer every administration request
-with `401`. Authenticated web administration becomes available once the base
-builds PAPPL with PAM and ships a service configuration for this appliance.
+with `401`. Administering the appliance from another machine needs a
+PAM-enabled PAPPL and the `web-remote` server option, and this image offers
+neither; until the base ships PAM, the loopback-only behaviour above is the
+boundary.
 
-Setting an unlisted server option such as `no-tls` or `none`, a name with
-characters outside `[A-Za-z0-9_.-]`, a group PAPPL cannot resolve (it would
-otherwise skip the group check and admit every authenticated user), or a group
-without an auth service is rejected. `tests/entrypoint-validation.sh` covers
-those rejections on the host (pull requests run it via `just validate`);
-`tests/appliance.sh` verifies the
-`no-web-interface` behaviour against the built image.
+Setting an unlisted server option such as `no-tls`, `none` or `web-remote`, a
+name with characters outside `[A-Za-z0-9_.-]`, a group PAPPL cannot resolve (it
+would otherwise skip the group check and admit every authenticated user), or a
+group without an auth service is rejected. `tests/entrypoint-validation.sh`
+covers those rejections on the host (pull requests run it via `just validate`);
+`tests/appliance.sh` verifies the `no-web-interface` behaviour and the
+loopback-only administration against the built image.
 
 Keep USB absent for LAN-only instances. For a USB printer, pass only the
 assigned device node to the rootless Podman command, for example
