@@ -319,7 +319,11 @@ software once. `just build` runs `just prepare-parent`
 (`scripts/fetch-runtime-parent.sh`): it resolves the `<arch>-<full-key>` tag of
 `fsdk-containers.bst:oci/printing-runtime-layer.bst`, verifies that digest with
 cosign against fsdk-containers' `printing-runtime-layer.yml` on `main`, and
-copies the same digest into `runtime-parent/` as the OCI parent. This needs
+copies the same digest into `runtime-parent/` as the OCI parent. A junction
+bump can reach the merge queue before fsdk-containers has published the layer
+for the new ref, so the script polls for the tag for up to 30 minutes
+(`RUNTIME_PARENT_WAIT` and `RUNTIME_PARENT_POLL`, in seconds, override the
+limit and the interval) before it fails. This needs
 `cosign`, `skopeo` and `jq` on the host. The OCI element still takes the full
 final rootfs as its layer; `build-oci` (in `gzip` mode) copies the parent layer
 byte for byte and stores only the differences above it. `just verify` checks

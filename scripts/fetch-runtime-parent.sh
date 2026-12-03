@@ -7,7 +7,20 @@ case "$arch" in x86_64|aarch64) ;; *) echo "Unsupported architecture: $arch" >&2
 key="$(just bst -o arch "$arch" show --deps none --format '%{full-key}' fsdk-containers.bst:oci/printing-runtime-layer.bst | tail -n 1 | sed 's/\x1b\[[0-9;]*m//g')"
 [[ "$key" =~ ^[0-9a-f]{64}$ ]] || { echo "Invalid runtime layer key: $key" >&2; exit 1; }
 repo=ghcr.io/projectbluefin/printing-runtime-layer
-digest="$(skopeo inspect --format '{{.Digest}}' "docker://${repo}:${arch}-${key}")"
+# A new fsdk-containers ref can reach the merge queue before its
+# printing-runtime-layer.yml run has pushed the layer (about 10 minutes), so
+# wait a bounded time for the tag to appear instead of failing on the first miss.
+wait_s="${RUNTIME_PARENT_WAIT:-1800}"
+poll_s="${RUNTIME_PARENT_POLL:-60}"
+deadline=$((SECONDS + wait_s))
+until digest="$(skopeo inspect --format '{{.Digest}}' "docker://${repo}:${arch}-${key}")"; do
+  if (( SECONDS + poll_s >= deadline )); then
+    echo "Runtime layer ${repo}:${arch}-${key} is not published after ${wait_s}s" >&2
+    exit 1
+  fi
+  echo "Runtime layer ${repo}:${arch}-${key} is not published yet; retrying in ${poll_s}s" >&2
+  sleep "$poll_s"
+done
 [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Invalid runtime layer digest: $digest" >&2; exit 1; }
 ref="${repo}@${digest}"
 cosign verify \
